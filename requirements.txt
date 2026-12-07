@@ -1,0 +1,7 @@
+streamlit>=1.49
+monai==1.5.1
+nibabel
+torch>=2.4.1
+matplotlib
+numpy
+scipy
