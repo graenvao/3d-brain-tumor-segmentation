@@ -1,3 +1,5 @@
+**🌐 Language:** **English** | [中文](./README.zh-CN.md) | [Bahasa Indonesia](./README.id.md)
+
 # 3D Brain Tumor Segmentation (BraTS 2020) 🧠
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
@@ -10,7 +12,7 @@ A 3D U-Net segments brain tumor subregions from four co-registered MRI volumes: 
 
 ![Original FLAIR and predicted whole-tumor overlay on the middle axial slice of case 369](output/3d_tumor_overlay.png)
 
-## 🔬 Key features
+## 🔬 Key Features
 
 - **MONAI 3D U-Net** combines four MRI modalities and predicts a class for each voxel.
 - **DiceFocalLoss** combines region overlap with a loss that gives more weight to hard-to-classify voxels, addressing the imbalance between tumor and background.
@@ -26,9 +28,9 @@ A 3D U-Net segments brain tumor subregions from four co-registered MRI volumes: 
 
 The model trained for 15 epochs on cases **367** and **368**. Case **369** was held out for checkpoint selection and evaluation. These scores describe this project's single validation case.
 
-## 🚀 Run locally
+## 🚀 Run Locally
 
-### 1. Clone and install
+### 1. Clone and Install
 
 Use Python 3.11 and Git LFS to retrieve the model checkpoint.
 
@@ -46,7 +48,7 @@ Activate the environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `s
 python -m pip install -r requirements.txt
 ```
 
-### 2. Add the BraTS data
+### 2. Add the BraTS Data
 
 For the viewer, `git lfs pull` retrieves case 369. For training, request cases 367 and 368 through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
 
@@ -59,7 +61,7 @@ data/
 
 Inference uses the four MRI volumes with suffixes `_flair`, `_t1`, `_t1ce`, and `_t2`. Training also needs the `_seg` reference mask for each case.
 
-### 3. Open the dashboard
+### 3. Open the Dashboard
 
 ```bash
 python -m streamlit run app.py
@@ -67,7 +69,7 @@ python -m streamlit run app.py
 
 Open the local URL printed in the terminal. The hosted viewer reads one FLAIR slice and one saved prediction slice per interaction. After updating the checkpoint or scans, run `python scripts/predict.py` locally to regenerate `output/patient369_prediction.npy` and publish it with the updated inputs. To retrain on a CUDA GPU, run `python scripts/train.py`.
 
-## 📚 Dataset and citations
+## 📚 Dataset and Citations
 
 Data source and usage terms: [MICCAI BraTS 2020 · University of Pennsylvania CBICA](https://www.med.upenn.edu/cbica/brats2020/data.html).
 
