@@ -15,7 +15,7 @@ A 3D U-Net segments brain tumor subregions from four co-registered MRI volumes: 
 - **MONAI 3D U-Net** combines four MRI modalities and predicts a class for each voxel.
 - **DiceFocalLoss** combines region overlap with a loss that gives more weight to hard-to-classify voxels, addressing the imbalance between tumor and background.
 - **Full-volume inference** uses overlapping 3D windows and removes predicted regions smaller than 100 connected voxels.
-- **Interactive Streamlit dashboard** caches the prediction and lets you switch among Whole Tumor, Tumor Core, and Enhancing Tumor.
+- **Interactive Streamlit dashboard** reads the selected FLAIR and prediction slices from disk and lets you switch among Whole Tumor, Tumor Core, and Enhancing Tumor.
 
 ## 📊 Results
 
@@ -48,7 +48,7 @@ python -m pip install -r requirements.txt
 
 ### 2. Add the BraTS data
 
-Request access through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
+For the viewer, `git lfs pull` retrieves case 369. For training, request cases 367 and 368 through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
 
 ```text
 data/
@@ -57,7 +57,7 @@ data/
 └── BraTS20_Training_369/
 ```
 
-The dashboard uses case **369** and needs its four volumes with the suffixes `_flair`, `_t1`, `_t1ce`, and `_t2`. Each file starts with the case folder name. Both `.nii` and `.nii.gz` work. Training uses all three folders and needs the `_seg` reference mask in each.
+Inference uses the four MRI volumes with suffixes `_flair`, `_t1`, `_t1ce`, and `_t2`. Training also needs the `_seg` reference mask for each case.
 
 ### 3. Open the dashboard
 
@@ -65,7 +65,7 @@ The dashboard uses case **369** and needs its four volumes with the suffixes `_f
 python -m streamlit run app.py
 ```
 
-Open the local URL printed in the terminal. The first session runs full-volume inference using CUDA when available, with CPU as a fallback. To retrain on a CUDA GPU, run `python scripts/train.py`.
+Open the local URL printed in the terminal. The hosted viewer reads one FLAIR slice and one saved prediction slice per interaction. After updating the checkpoint or scans, run `python scripts/predict.py` locally to regenerate `output/patient369_prediction.npy` and publish it with the updated inputs. To retrain on a CUDA GPU, run `python scripts/train.py`.
 
 ## 📚 Dataset and citations
 
