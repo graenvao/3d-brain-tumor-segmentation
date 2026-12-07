@@ -2,16 +2,12 @@
 
 from pathlib import Path
 
+import nibabel as nib
 import numpy as np
 import streamlit as st
-
-from scripts.dataset import MODALITIES, find_volume
-from scripts.predict import infer_volume
-
-
 ROOT = Path(__file__).resolve().parent
 PATIENT = ROOT / "data" / "BraTS20_Training_369"
-CHECKPOINT = ROOT / "output" / "unet3d_best.pth"
+MASK = ROOT / "output" / "patient369_prediction.npy"
 TITLE = "3D Brain Tumor Segmentation (BraTS 2020)"
 STYLES = """
 <style>
@@ -144,13 +140,6 @@ REGIONS = {
 }
 
 
-@st.cache_data(show_spinner="Running 3D segmentation for patient 369…", max_entries=1)
-def load_prediction(file_versions: tuple[int, ...]) -> tuple[np.ndarray, np.ndarray]:
-    """Cache by modification times so replacing a scan or checkpoint refreshes it."""
-    flair, labels, _ = infer_volume(PATIENT, CHECKPOINT)
-    return flair, labels
-
-
 def main() -> None:
     st.set_page_config(layout="wide", page_title="Brain Tumor AI", page_icon="🧠")
     st.markdown(STYLES, unsafe_allow_html=True)
@@ -162,10 +151,15 @@ def main() -> None:
     st.caption("Patient 369 · Axial FLAIR · BraTS 2020 validation case")
 
     try:
-        files = [CHECKPOINT, *(find_volume(PATIENT, modality) for modality in MODALITIES)]
-        flair, labels = load_prediction(tuple(path.stat().st_mtime_ns for path in files))
-    except FileNotFoundError as error:
-        st.error(f"Add the model checkpoint and all four patient MRI volumes. {error}")
+        flair_path = PATIENT / f"{PATIENT.name}_flair.nii"
+        if not flair_path.is_file():
+            flair_path = flair_path.with_suffix(".nii.gz")
+        flair = nib.load(flair_path)
+        labels = np.load(MASK, mmap_mode="r", allow_pickle=False)
+        if flair.shape != labels.shape:
+            raise ValueError("FLAIR and the saved prediction have different shapes.")
+    except (OSError, ValueError, nib.filebasedimages.ImageFileError) as error:
+        st.error(f"Check the patient 369 FLAIR and saved prediction files. {error}")
         st.stop()
 
     depth = flair.shape[-1]
@@ -181,10 +175,12 @@ def main() -> None:
     region_metric.metric("Tumor Region", region)
 
     # Both panels use the same display window and orientation.
-    flair_slice = np.flipud(flair[:, :, z].T)
+    flair_slice = np.asarray(flair.dataobj[:, :, z], dtype=np.float32)
+    del flair
     peak = float(flair_slice.max())
-    gray = (np.clip(flair_slice / (peak if peak > 0 else 1), 0, 1) * 255).astype(np.uint8)
+    gray = np.flipud((np.clip(flair_slice / (peak if peak > 0 else 1), 0, 1) * 255).astype(np.uint8).T)
     mask = np.isin(np.flipud(labels[:, :, z].T), REGIONS[region])
+    del labels, flair_slice
     overlay = np.repeat(gray[:, :, None], 3, axis=2)
     overlay[mask] = (overlay[mask].astype(np.float32) + (255, 0, 0)) * 0.5
 

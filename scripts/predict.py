@@ -1,12 +1,11 @@
 """Run full-volume BraTS inference and save the middle axial overlay."""
 
+import gc
 from pathlib import Path
 
 import numpy as np
 import torch
 from scipy import ndimage
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
 from monai.inferers import sliding_window_inference
 from monai.transforms import EnsureChannelFirst, LoadImage, NormalizeIntensity
 
@@ -18,19 +17,19 @@ else:
     from model import create_model
 
 
-def infer_volume(patient: Path, checkpoint: Path) -> tuple[np.ndarray, np.ndarray, torch.Tensor]:
+def infer_volume(patient: Path, model: torch.nn.Module) -> tuple[np.ndarray, np.ndarray, torch.Tensor]:
     """Return original FLAIR, filtered class labels, and the voxel-to-world affine."""
     paths = [find_volume(patient, modality) for modality in MODALITIES]
     volume = EnsureChannelFirst()(LoadImage(reader="NibabelReader")(paths))
     flair = volume[MODALITIES.index("flair")].numpy().copy()
     normalized = NormalizeIntensity(nonzero=True, channel_wise=True)(volume)
+    affine = volume.affine
+    del volume
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = create_model()
-    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
-    model.to(device).eval()
+    device = next(model.parameters()).device
 
     with torch.inference_mode():
+        gc.collect()
         logits = sliding_window_inference(
             normalized.as_tensor().unsqueeze(0),
             roi_size=PATCH_SIZE,
@@ -41,28 +40,41 @@ def infer_volume(patient: Path, checkpoint: Path) -> tuple[np.ndarray, np.ndarra
             sw_device=device,
             device=torch.device("cpu"),
         )
-        probabilities = logits.softmax(dim=1)
-        labels = probabilities.argmax(dim=1, keepdim=True)
-        confidence = probabilities.gather(1, labels)
-        selected = (labels >= 1) & (labels <= 3) & (confidence > 0.5)
+        del normalized
+        # Threshold the winning class in slabs to avoid another full-volume float tensor.
+        filtered = np.empty(flair.shape, dtype=np.uint8)
+        for z in range(0, flair.shape[-1], 16):
+            slab = slice(z, z + 16)
+            confidence, labels = logits[0, :, :, :, slab].softmax(dim=0).max(dim=0)
+            labels.masked_fill_(confidence <= 0.5, 0)
+            filtered[:, :, slab] = labels.numpy()
+        del logits
         # Label face-connected regions across all three tumor classes in 3D.
-        components, _ = ndimage.label(selected[0, 0].numpy())
+        components, _ = ndimage.label(filtered != 0)
         keep = np.bincount(components.ravel()) >= 100
         keep[0] = False
-        filtered = labels[0, 0].numpy().astype(np.uint8)
         filtered[~keep[components]] = 0
 
     print(f"Full-volume inference on {device}: {filtered.shape}", flush=True)
-    return flair, filtered, volume.affine
+    return flair, filtered, affine
 
 
 def predict(*, evaluate: bool = False) -> np.ndarray:
     """Save the overlay and return its axial tumor mask in display orientation."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
     root = Path(__file__).resolve().parents[1]
     patient = root / "data" / "BraTS20_Training_369"
     checkpoint = root / "output" / "unet3d_best.pth"
     output = root / "output" / "3d_tumor_overlay.png"
-    flair, labels, affine = infer_volume(patient, checkpoint)
+    device = torch.device("cpu")
+    torch.set_num_threads(1)
+    model = create_model()
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
+    flair, labels, affine = infer_volume(patient, model.to(device).eval())
+    # Fortran order keeps each axial plane contiguous for the cloud viewer.
+    np.save(output.with_name("patient369_prediction.npy"), np.asfortranarray(labels))
     middle_z = flair.shape[-1] // 2
     flair_slice = flair[:, :, middle_z].T
     tumor = labels[:, :, middle_z].T > 0

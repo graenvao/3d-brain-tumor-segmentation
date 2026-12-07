@@ -5,3 +5,4 @@ torch>=2.4.1
 matplotlib
 numpy
 scipy
+scikit-image
