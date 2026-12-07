@@ -1,0 +1,76 @@
+# 3D Brain Tumor Segmentation (BraTS 2020) 🧠
+
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
+![MONAI](https://img.shields.io/badge/MONAI-0F6B72?style=flat-square)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
+![Live Demo planned](https://img.shields.io/badge/Live%20Demo-Planned-475569?style=flat-square)
+
+A 3D U-Net segments brain tumor subregions from four co-registered MRI volumes: **FLAIR, T1, T1ce, and T2**. The Streamlit viewer lets you scroll through axial slices and compare the original FLAIR with the predicted tumor overlay.
+
+![Original FLAIR and predicted whole-tumor overlay on the middle axial slice of case 369](output/3d_tumor_overlay.png)
+
+## 🔬 Key features
+
+- **MONAI 3D U-Net** combines four MRI modalities and predicts a class for each voxel.
+- **DiceFocalLoss** combines region overlap with a loss that gives more weight to hard-to-classify voxels, addressing the imbalance between tumor and background.
+- **Full-volume inference** uses overlapping 3D windows and removes predicted regions smaller than 100 connected voxels.
+- **Interactive Streamlit dashboard** caches the prediction and lets you switch among Whole Tumor, Tumor Core, and Enhancing Tumor.
+
+## 📊 Results
+
+| Evaluation on case 369 | Dice |
+| --- | ---: |
+| **Whole-tumor validation · full 3D volume** | **0.87** |
+| Whole tumor · middle axial slice | 0.85 |
+
+The model trained for 15 epochs on cases **367** and **368**. Case **369** was held out for checkpoint selection and evaluation. These scores describe this project's single validation case.
+
+## 🚀 Run locally
+
+### 1. Clone and install
+
+Use Python 3.11 and Git LFS to retrieve the model checkpoint.
+
+```bash
+git lfs install
+git clone https://github.com/graenvao/3d-brain-tumor-segmentation.git
+cd 3d-brain-tumor-segmentation
+git lfs pull
+python -m venv .venv
+```
+
+Activate the environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS or Linux. Then install the dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 2. Add the BraTS data
+
+Request access through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
+
+```text
+data/
+├── BraTS20_Training_367/
+├── BraTS20_Training_368/
+└── BraTS20_Training_369/
+```
+
+The dashboard uses case **369** and needs its four volumes with the suffixes `_flair`, `_t1`, `_t1ce`, and `_t2`. Each file starts with the case folder name. Both `.nii` and `.nii.gz` work. Training uses all three folders and needs the `_seg` reference mask in each.
+
+### 3. Open the dashboard
+
+```bash
+python -m streamlit run app.py
+```
+
+Open the local URL printed in the terminal. The first session runs full-volume inference using CUDA when available, with CPU as a fallback. To retrain on a CUDA GPU, run `python scripts/train.py`.
+
+## 📚 Dataset and citations
+
+Data source and usage terms: [MICCAI BraTS 2020 · University of Pennsylvania CBICA](https://www.med.upenn.edu/cbica/brats2020/data.html).
+
+- Menze et al. (2015), [The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)](https://doi.org/10.1109/TMI.2014.2377694).
+- Bakas et al. (2017), [Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and radiomic features](https://doi.org/10.1038/sdata.2017.117).
+- Bakas et al. (2018), [Identifying the Best Machine Learning Algorithms for Brain Tumor Segmentation, Progression Assessment, and Overall Survival Prediction in the BRATS Challenge](https://arxiv.org/abs/1811.02629).
