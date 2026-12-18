@@ -10,8 +10,6 @@
 
 3D U-Net 模型可从四个配准后的 MRI 图像中分割脑肿瘤亚区域：**FLAIR、T1、T1ce 和 T2**。Streamlit 查看器可以滚动浏览轴向切片，并将原始 FLAIR 图像与预测的肿瘤叠加图进行对比。
 
-![病例 369 中间轴向切片上的原始 FLAIR 图像与预测的全肿瘤叠加图](output/3d_tumor_overlay.png)
-
 ## 🔬 主要功能
 
 - **MONAI 3D U-Net** 结合四种 MRI 模态，为每个体素预测一个类别。

@@ -10,8 +10,6 @@
 
 A 3D U-Net segments brain tumor subregions from four co-registered MRI volumes: **FLAIR, T1, T1ce, and T2**. The Streamlit viewer lets you scroll through axial slices and compare the original FLAIR with the predicted tumor overlay.
 
-![Original FLAIR and predicted whole-tumor overlay on the middle axial slice of case 369](output/3d_tumor_overlay.png)
-
 ## 🔬 Key Features
 
 - **MONAI 3D U-Net** combines four MRI modalities and predicts a class for each voxel.
@@ -50,7 +48,7 @@ python -m pip install -r requirements.txt
 
 ### 2. Add the BraTS Data
 
-BraTS data is not redistributed by this repository; obtain every case (367, 368, and 369) through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
+BraTS data is not redistributed by this repository: no patient MRI volumes, reference masks, or derived prediction files are included in this repo or its history (removed 2026-12-19). The viewer therefore shows a data-not-available message until you add your own authorized copy locally; obtain every case (367, 368, and 369) through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
 
 ```text
 data/

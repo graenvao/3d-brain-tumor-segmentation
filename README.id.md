@@ -10,8 +10,6 @@
 
 Sebuah 3D U-Net mensegmentasi subwilayah tumor otak dari empat volume MRI yang sudah terdaftar bersama: **FLAIR, T1, T1ce, dan T2**. Penampil Streamlit memungkinkan Anda menelusuri irisan aksial dan membandingkan FLAIR asli dengan hamparan tumor hasil prediksi.
 
-![FLAIR asli dan hamparan seluruh tumor hasil prediksi pada irisan aksial tengah kasus 369](output/3d_tumor_overlay.png)
-
 ## 🔬 Fitur Utama
 
 - **MONAI 3D U-Net** menggabungkan empat modalitas MRI dan memprediksi satu kelas untuk setiap voksel.

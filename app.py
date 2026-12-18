@@ -160,7 +160,10 @@ def main() -> None:
         if flair.shape != labels.shape:
             raise ValueError("FLAIR and the saved prediction have different shapes.")
     except (OSError, ValueError, nib.filebasedimages.ImageFileError) as error:
-        st.error(f"Check the patient 369 FLAIR and saved prediction files. {error}")
+        st.warning("BraTS patient data is not distributed with this repository, so the viewer has nothing to display yet. "
+                   "Obtain case 369 through the official BraTS 2020 registration, place it under data/BraTS20_Training_369/, "
+                   "then run python scripts/predict.py to generate the prediction locally.")
+        st.caption(f"Details: {error}")
         st.stop()
 
     depth = flair.shape[-1]

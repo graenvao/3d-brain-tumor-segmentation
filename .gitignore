@@ -2,4 +2,5 @@ data/
 __pycache__/
 *.pyc
 .venv/
-output/*.nii*
+output/*
+!output/unet3d_best.pth
