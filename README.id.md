@@ -26,7 +26,7 @@ Sebuah 3D U-Net mensegmentasi subwilayah tumor otak dari empat volume MRI yang s
 | **Validasi seluruh tumor · volume 3D penuh** | **0.87** |
 | Seluruh tumor · irisan aksial tengah | 0.85 |
 
-Model dilatih selama 15 epoch pada kasus **367** dan **368**. Kasus **369** disisihkan untuk pemilihan checkpoint dan evaluasi. Skor ini hanya menggambarkan satu kasus validasi proyek ini.
+Model dilatih selama 15 epoch pada kasus **367** dan **368**. Kasus **369** disisihkan untuk pemilihan checkpoint dan evaluasi. Skor ini hasil development pada satu pasien (n=1) yang juga dipakai memilih checkpoint, bukan estimasi test independen. Evaluasi independen 20-30 pasien menunggu akses data BraTS resmi.
 
 ## 🚀 Menjalankan Secara Lokal
 
@@ -50,7 +50,7 @@ python -m pip install -r requirements.txt
 
 ### 2. Tambahkan Data BraTS
 
-Untuk penampil, `git lfs pull` mengambil kasus 369. Untuk pelatihan, minta kasus 367 dan 368 melalui [halaman registrasi resmi BraTS 2020](https://www.med.upenn.edu/cbica/brats2020/registration.html). Letakkan setiap kasus langsung di bawah `data/`, dengan tetap mempertahankan nama folder dan file aslinya.
+Untuk penampil, Data BraTS tidak didistribusikan ulang oleh repo ini; minta semua kasus (367, 368, 369) melalui [halaman registrasi resmi BraTS 2020](https://www.med.upenn.edu/cbica/brats2020/registration.html). Letakkan setiap kasus langsung di bawah `data/`, dengan tetap mempertahankan nama folder dan file aslinya.
 
 ```text
 data/

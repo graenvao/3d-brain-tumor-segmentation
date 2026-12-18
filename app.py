@@ -8,6 +8,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 PATIENT = ROOT / "data" / "BraTS20_Training_369"
 MASK = ROOT / "output" / "patient369_prediction.npy"
+SIDECAR = ROOT / "output" / "prediction_provenance.json"
 TITLE = "3D Brain Tumor Segmentation (BraTS 2020)"
 STYLES = """
 <style>
@@ -148,7 +149,7 @@ def main() -> None:
         '<p>Powered by PyTorch &amp; MONAI</p></header>',
         unsafe_allow_html=True,
     )
-    st.caption("Patient 369 · Axial FLAIR · BraTS 2020 validation case")
+    st.caption("Patient 369 · Axial FLAIR · checkpoint-selection case (n=1 development result, not independent test)")
 
     try:
         flair_path = PATIENT / f"{PATIENT.name}_flair.nii"
@@ -170,7 +171,19 @@ def main() -> None:
         st.caption("Red highlights the selected predicted tumor region.")
 
     dice_metric, slice_metric, region_metric = st.columns(3)
-    dice_metric.metric("Validation Dice", "0.87", help="Whole-volume Dice on patient 369 for the portfolio checkpoint.")
+    # Only show a metric bound to this exact prediction file by provenance hash.
+    import sys; sys.path.insert(0, str(ROOT / "scripts"))
+    from provenance import load_verified_sidecar
+    record = load_verified_sidecar(SIDECAR, MASK)
+    region_key = {"Whole Tumor": "WT", "Tumor Core": "TC", "Enhancing Tumor": "ET"}[region]
+    metrics = (record or {}).get("metrics") or {}
+    if region_key in metrics:
+        dice_metric.metric(f"{region} Dice (case 369, n=1 development)",
+                           f"{metrics[region_key]['dice']:.3f}",
+                           help="Checkpoint-selection case, not an independent test estimate.")
+    else:
+        dice_metric.metric(f"{region} Dice", "Not evaluated",
+                           help="No verified provenance sidecar for this prediction; stale metrics are hidden.")
     slice_metric.metric("Slice Z", f"{z} / {depth - 1}")
     region_metric.metric("Tumor Region", region)
 

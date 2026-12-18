@@ -23,10 +23,10 @@ A 3D U-Net segments brain tumor subregions from four co-registered MRI volumes: 
 
 | Evaluation on case 369 | Dice |
 | --- | ---: |
-| **Whole-tumor validation · full 3D volume** | **0.87** |
+| **Whole tumor · full 3D volume (development, n=1)** | **0.87** |
 | Whole tumor · middle axial slice | 0.85 |
 
-The model trained for 15 epochs on cases **367** and **368**. Case **369** was held out for checkpoint selection and evaluation. These scores describe this project's single validation case.
+The model trained for 15 epochs on only two patients, cases **367** and **368** (see `splits.json`). Case **369** was used for checkpoint selection, so its score is a development result on a single patient (n=1), not an independent test estimate. Independent evaluation on 20-30 held-out patients is pending authorized BraTS data access. Region metrics (WT/TC/ET Dice, HD95, precision/recall, volumes) can be reproduced with `python scripts/evaluate.py --pred <prediction.npy> --ref <seg.nii> --case BraTS20_Training_369`.
 
 ## 🚀 Run Locally
 
@@ -50,7 +50,7 @@ python -m pip install -r requirements.txt
 
 ### 2. Add the BraTS Data
 
-For the viewer, `git lfs pull` retrieves case 369. For training, request cases 367 and 368 through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
+BraTS data is not redistributed by this repository; obtain every case (367, 368, and 369) through the [official BraTS 2020 registration page](https://www.med.upenn.edu/cbica/brats2020/registration.html). Place each case directly under `data/`, keeping its original folder and file names.
 
 ```text
 data/
@@ -67,7 +67,7 @@ Inference uses the four MRI volumes with suffixes `_flair`, `_t1`, `_t1ce`, and 
 python -m streamlit run app.py
 ```
 
-Open the local URL printed in the terminal. The hosted viewer reads one FLAIR slice and one saved prediction slice per interaction. After updating the checkpoint or scans, run `python scripts/predict.py` locally to regenerate `output/patient369_prediction.npy` and publish it with the updated inputs. To retrain on a CUDA GPU, run `python scripts/train.py`.
+Open the local URL printed in the terminal. The hosted viewer reads one FLAIR slice and one saved prediction slice per interaction. After updating the checkpoint or scans, run `python scripts/predict.py` locally to regenerate `output/patient369_prediction.npy` together with its provenance sidecar `output/prediction_provenance.json`; the viewer hides metrics whose sidecar hash does not match the prediction. To retrain on a CUDA GPU, run `python scripts/train.py`.
 
 ## 📚 Dataset and Citations
 

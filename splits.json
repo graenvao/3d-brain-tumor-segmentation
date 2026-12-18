@@ -1,0 +1,1 @@
+{"checkpoint_selection":["BraTS20_Training_369"],"dataset":"BraTS 2020 Training","note":"Explicit patient-level split. Case 369 was used for checkpoint selection, so its score is a development result (n=1), not an independent test estimate.","test":[],"train":["BraTS20_Training_367","BraTS20_Training_368"]}

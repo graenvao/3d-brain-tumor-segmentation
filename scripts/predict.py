@@ -11,10 +11,16 @@ from monai.transforms import EnsureChannelFirst, LoadImage, NormalizeIntensity
 
 if __package__:
     from .dataset import MODALITIES, PATCH_SIZE, find_volume
+    from .metrics import region_metrics
     from .model import create_model
+    from .postprocess import remove_small_components
+    from .provenance import write_sidecar
 else:
     from dataset import MODALITIES, PATCH_SIZE, find_volume
+    from metrics import region_metrics
     from model import create_model
+    from postprocess import remove_small_components
+    from provenance import write_sidecar
 
 
 def infer_volume(patient: Path, model: torch.nn.Module) -> tuple[np.ndarray, np.ndarray, torch.Tensor]:
@@ -49,11 +55,7 @@ def infer_volume(patient: Path, model: torch.nn.Module) -> tuple[np.ndarray, np.
             labels.masked_fill_(confidence <= 0.5, 0)
             filtered[:, :, slab] = labels.numpy()
         del logits
-        # Label face-connected regions across all three tumor classes in 3D.
-        components, _ = ndimage.label(filtered != 0)
-        keep = np.bincount(components.ravel()) >= 100
-        keep[0] = False
-        filtered[~keep[components]] = 0
+        filtered = remove_small_components(filtered, min_voxels=100)
 
     print(f"Full-volume inference on {device}: {filtered.shape}", flush=True)
     return flair, filtered, affine
@@ -74,7 +76,8 @@ def predict(*, evaluate: bool = False) -> np.ndarray:
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     flair, labels, affine = infer_volume(patient, model.to(device).eval())
     # Fortran order keeps each axial plane contiguous for the cloud viewer.
-    np.save(output.with_name("patient369_prediction.npy"), np.asfortranarray(labels))
+    prediction_path = output.with_name("patient369_prediction.npy")
+    np.save(prediction_path, np.asfortranarray(labels))
     middle_z = flair.shape[-1] // 2
     flair_slice = flair[:, :, middle_z].T
     tumor = labels[:, :, middle_z].T > 0
@@ -83,16 +86,24 @@ def predict(*, evaluate: bool = False) -> np.ndarray:
         reference = LoadImage(reader="NibabelReader")(find_volume(patient, "seg"))
         if reference.shape != labels.shape or not torch.allclose(reference.affine, affine):
             raise ValueError("Reference mask and MRI must share the same voxel grid")
-        truth = reference.numpy() > 0
-        for name, mask, target in (
-            ("Full volume", labels > 0, truth),
-            ("Middle slice", tumor, truth[:, :, middle_z].T),
-        ):
-            hits = np.count_nonzero(mask & target)
-            size = mask.sum() + target.sum()
-            dice = 2 * hits / size if size else 1.0
-            print(f"{name}: Dice {dice:.6f}, FP {mask.sum() - hits}, FN {target.sum() - hits}")
+        spacing = tuple(float(z) for z in reference.meta_dict.get("pixdim", [1, 1, 1])[:3]) \
+            if hasattr(reference, "meta_dict") else (1.0, 1.0, 1.0)
+        metrics = region_metrics(labels, reference.numpy(), spacing)
+        for name, m in metrics.items():
+            print(f"{name}: Dice {m['dice']:.4f} HD95 {m['hd95_mm']} "
+                  f"precision {m['precision']:.4f} recall {m['recall']:.4f}")
+        write_sidecar(output.with_name("prediction_provenance.json"),
+                      case=patient.name, split_role="checkpoint_selection",
+                      checkpoint=checkpoint, prediction=prediction_path,
+                      postprocessing={"confidence_threshold": 0.5, "min_component_voxels": 100},
+                      metrics=metrics)
 
+    if not evaluate:
+        write_sidecar(output.with_name("prediction_provenance.json"),
+                      case=patient.name, split_role="checkpoint_selection",
+                      checkpoint=checkpoint, prediction=prediction_path,
+                      postprocessing={"confidence_threshold": 0.5, "min_component_voxels": 100},
+                      metrics=None)
     overlay = np.zeros((*tumor.shape, 4), dtype=np.float32)
     overlay[tumor] = (1.0, 0.0, 0.0, 0.5)
 

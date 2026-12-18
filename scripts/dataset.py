@@ -33,24 +33,27 @@ def find_volume(patient_dir: Path, suffix: str) -> Path:
 
 
 def create_dataloader(patient_dir: str | Path, *, split: str | None = None) -> DataLoader:
-    """Accept a patient or a data root. Hold out the last sorted case for validation."""
+    """Load cases named by splits.json. No implicit single-patient fallback:
+    splitting one patient into train/val halves leaks anatomy across splits."""
     patient_dir = Path(patient_dir)
-    patients = sorted(path for path in patient_dir.glob("BraTS20_Training_*") if path.is_dir())
-    if not patients:
+    root = Path(__file__).resolve().parents[1]
+    if split is None:
         patients = [patient_dir]
+    else:
+        from splits import cases_for, load_splits
+        role = {"train": "train", "val": "checkpoint_selection"}.get(split)
+        if role is None:
+            raise ValueError("split must be 'train', 'val', or None")
+        data_root = patient_dir if patient_dir.name == "data" else root / "data"
+        patients = [data_root / case for case in cases_for(load_splits(root / "splits.json"), role)]
+        missing = [str(p) for p in patients if not p.is_dir()]
+        if missing:
+            raise FileNotFoundError(f"Split cases missing on disk (obtain via official BraTS access): {missing}")
     keys = ("image", "label")
     region = []
     crop = RandSpatialCropd(keys=keys, roi_size=PATCH_SIZE, random_size=False)
-    if split is not None:
-        if split not in ("train", "val"):
-            raise ValueError("split must be 'train', 'val', or None")
-        if len(patients) > 1:
-            patients = patients[:-1] if split == "train" else patients[-1:]
-        else:
-            x_slice = slice(0, 128) if split == "train" else slice(128, None)
-            region.append(SpatialCropd(keys, roi_slices=(x_slice, slice(None), slice(None))))
-        if split == "val":
-            crop = CenterSpatialCropd(keys, roi_size=PATCH_SIZE)
+    if split == "val":
+        crop = CenterSpatialCropd(keys, roi_size=PATCH_SIZE)
     augmentations = []
     if split == "train":
         augmentations = [
